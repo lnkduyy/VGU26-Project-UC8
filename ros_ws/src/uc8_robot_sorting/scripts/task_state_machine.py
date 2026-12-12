@@ -19,6 +19,10 @@ import moveit_commander
 import tf.transformations as tf_trans
 from geometry_msgs.msg import Pose, PoseStamped, Point, Quaternion
 from std_msgs.msg import String, Bool
+from std_srvs.srv import Trigger, TriggerResponse
+from planner_chain import plan_transit, PLANNER_CHAIN
+from hold import HoldGate
+from test_block import configure_test_block
 
 
 class TaskStateMachine:
@@ -69,6 +73,9 @@ class TaskStateMachine:
         self.latest_type = None
         self.pose_time = 0.0
         self.is_busy = False
+
+        self.hold = HoldGate()
+        rospy.Service("/uc8/reset_hold", Trigger, self.handle_reset)
 
         # Altitude configuration parameters
         self.pregrasp_offset_z = 0.16 # 16cm above object center (hovering 10cm above cube top)
@@ -121,7 +128,8 @@ class TaskStateMachine:
 
         # Experiment logging
         self.trial_counter = 0
-        self.csv_path = os.path.expanduser("~/uc8_logs/trials.csv")
+        self.csv_path = os.path.expanduser("~/uc8_logs/trials_m2.csv")
+        self.cycle_chain = []  # (label, outcome, planner_used) per chain call this cycle
         os.makedirs(os.path.dirname(self.csv_path), exist_ok=True)
         self.init_csv()
 
@@ -144,6 +152,16 @@ class TaskStateMachine:
 
         # 3. Load 3D physical obstacles into MoveIt Planning Scene
         self.setup_workcell_obstacles()
+
+        # 4. Test block goes in LAST, after the scene cleanup and obstacle setup
+        mode = rospy.get_param("~test_block_mode", "off")
+        if mode is False:  # rosparam parses the word off as False
+            mode = "off"
+        if mode not in ("off", "blocked"):
+            rospy.logerr(f"test_block_mode {mode} not supported yet; using off")
+            mode = "off"
+        configure_test_block(self.scene, mode, None, (-0.1, 0.55, 0.35), self.planning_frame)
+        rospy.loginfo(f"[TestBlock] mode={mode}")
         rospy.loginfo("[*] Task State Machine is ready in STANDBY state (Option 1: Front Pick - Flanking Bins)...")
 
     def setup_workcell_obstacles(self):
@@ -246,6 +264,29 @@ class TaskStateMachine:
                 point.accelerations = [a * (factor * factor) for a in point.accelerations]
         return traj
 
+    def handle_reset(self, _req):
+        ok = self.hold.reset()
+        return TriggerResponse(success=ok, message="hold cleared" if ok else "not holding")
+
+    def chain_leg(self, goal_joints, label):
+        """Cartesian failed: plan with the planner chain. On failure hold until
+        /uc8/reset_hold, then retry the same leg."""
+        try:
+            while not rospy.is_shutdown():
+                res = plan_transit(self.group, goal_joints)
+                self.cycle_chain.append((label, res.outcome, res.planner_used or "none"))
+                rospy.loginfo(f"[Chain {label}] outcome={res.outcome} planner_used={res.planner_used or '-'} attempts={res.attempts}")
+                if res.success:
+                    return self.group.execute(self.scale_trajectory_speed(res.plan, self.speed_multiplier), wait=True)
+                self.hold.enter(res.outcome, [a[0] for a in res.attempts])
+                rospy.logerr(f"HOLD at {label}: {self.hold.reason}. Call /uc8/reset_hold to retry.")
+                while self.hold.holding and not rospy.is_shutdown():
+                    rospy.sleep(0.2)
+            raise RuntimeError(f"shutdown while holding at {label}")
+        finally:
+            self.group.allow_replanning(True)
+            self.group.set_planner_id(PLANNER_CHAIN[0])
+
     def move_to_joints(self, target_joints):
         """Plan and execute joint trajectory with collision avoidance and speed scaling"""
         try:
@@ -335,13 +376,19 @@ class TaskStateMachine:
         if not os.path.exists(self.csv_path):
             with open(self.csv_path, mode="w", newline="") as f:
                 writer = csv.writer(f)
-                writer.writerow(["trial_id", "timestamp", "object_type", "grasp_success", "place_success", "cycle_time_s", "failure_stage"])
+                writer.writerow(["trial_id", "timestamp", "object_type", "grasp_success", "place_success", "cycle_time_s", "failure_stage",
+                                 "planner_used", "fallback_used", "plan_outcome"])
 
     def record_trial(self, trial_id, obj_type, grasp_ok, place_ok, cycle_time, fail_stage):
         with open(self.csv_path, mode="a", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow([trial_id, time.strftime("%Y-%m-%d %H:%M:%S"), obj_type, grasp_ok, place_ok, f"{cycle_time:.2f}", fail_stage])
+            chain = list(self.cycle_chain)
+            bad = [c[1] for c in chain if c[1] != "success"]
+            planners = ";".join(c[2] for c in chain) if chain else "cartesian"
+            writer.writerow([trial_id, time.strftime("%Y-%m-%d %H:%M:%S"), obj_type, grasp_ok, place_ok,
+                             f"{cycle_time:.2f}", fail_stage, planners, bool(chain), bad[0] if bad else "success"])
         rospy.loginfo(f"[QA Log] Recorded Trial #{trial_id} to {self.csv_path}")
+        self.cycle_chain = []
 
     def pose_callback(self, msg):
         with self.lock:
@@ -463,6 +510,8 @@ class TaskStateMachine:
             speed_factor = 2.2 if object_type == "Blue" else self.speed_multiplier
             transit_ok = self.move_cartesian_trajectory(transit_waypoints, min_fraction=0.85, speed_factor=speed_factor)
             if not transit_ok:
+                transit_ok = self.chain_leg(self.bin_joints.get(object_type, self.bin_joints["Yellow"]), "MOVE_TO_BIN")
+            if not transit_ok:
                 rospy.logwarn("[STATE: MOVE_TO_BIN] Blended trajectory failed, falling back to 4-leg step trajectory...")
                 curr_p = self.group.get_current_pose().pose
                 if curr_p.position.z < 0.20:
@@ -525,6 +574,8 @@ class TaskStateMachine:
             return_waypoints.append(Pose(position=Point(x=-0.60, y=0.00, z=0.42), orientation=o_standby))
 
             return_ok = self.move_cartesian_trajectory(return_waypoints, min_fraction=0.85, speed_factor=speed_factor)
+            if not return_ok:
+                return_ok = self.chain_leg(self.standby_joints, "READY")
             if not return_ok:
                 rospy.logwarn("[STATE: READY] Blended return failed, falling back to 3-leg return...")
                 up_pose = Pose(position=Point(curr_p.position.x, curr_p.position.y, z_apex), orientation=o_bin)
