@@ -13,6 +13,7 @@ import sys
 import csv
 import time
 import math
+import copy
 import threading
 import rospy
 import moveit_commander
@@ -28,6 +29,11 @@ from scene_cube import SceneCube
 from scene_cube_adapter import SceneCubeAdapter
 from belt_tracker import BeltTracker
 
+
+from reverse_traj import reverse_to, starts_at
+
+from scene_layout import scene_boxes
+from path_viz import PathViz
 
 class TaskStateMachine:
     def __init__(self):
@@ -80,6 +86,7 @@ class TaskStateMachine:
 
         self.hold = HoldGate()
         rospy.Service("/uc8/reset_hold", Trigger, self.handle_reset)
+        self.viz = PathViz(self.group)
 
         # Altitude configuration parameters
         self.pregrasp_offset_z = 0.16 # 16cm above object center (hovering 10cm above cube top)
@@ -134,6 +141,8 @@ class TaskStateMachine:
         self.trial_counter = 0
         self.csv_path = os.path.expanduser("~/uc8_logs/trials_m2.csv")
         self.cycle_chain = []  # (label, outcome, planner_used) per chain call this cycle
+        # shortcut: replayed without a collision check, static scene only; check before replay for M3
+        self.bin_paths = {}  # colour -> outbound path, kept until the node restarts
         os.makedirs(os.path.dirname(self.csv_path), exist_ok=True)
         self.init_csv()
 
@@ -191,51 +200,13 @@ class TaskStateMachine:
         rospy.loginfo("[MoveIt] Updating collision obstacles in planning scene (Table, Conveyor, Bins)...")
         time.sleep(0.2)
 
-        # 1. Table
-        table_pose = PoseStamped()
-        table_pose.header.frame_id = self.planning_frame
-        table_pose.pose.position.x = 0.0
-        table_pose.pose.position.y = 0.0
-        table_pose.pose.position.z = -0.07
-        table_pose.pose.orientation.w = 1.0
-        self.scene.add_box("table", table_pose, size=(2.0, 4.0, 0.10))
-
-        # 2. Conveyor Body: at x = -0.60m, height up to z = 0.10m, length 3.6m
-        conveyor_pose = PoseStamped()
-        conveyor_pose.header.frame_id = self.planning_frame
-        conveyor_pose.pose.position.x = -0.60
-        conveyor_pose.pose.position.y = 0.0
-        conveyor_pose.pose.position.z = 0.05
-        conveyor_pose.pose.orientation.w = 1.0
-        self.scene.add_box("conveyor_body", conveyor_pose, size=(0.35, 3.6, 0.10))
-
-        # 3. Three sorting bins:
-        # Red Bin (Left: y = +0.55m)
-        bin_red_pose = PoseStamped()
-        bin_red_pose.header.frame_id = self.planning_frame
-        bin_red_pose.pose.position.x = -0.10
-        bin_red_pose.pose.position.y = 0.55
-        bin_red_pose.pose.position.z = 0.04
-        bin_red_pose.pose.orientation.w = 1.0
-        self.scene.add_box("bin_red", bin_red_pose, size=(0.38, 0.38, 0.10))
-
-        # Yellow Bin (Right: y = -0.55m)
-        bin_yellow_pose = PoseStamped()
-        bin_yellow_pose.header.frame_id = self.planning_frame
-        bin_yellow_pose.pose.position.x = -0.10
-        bin_yellow_pose.pose.position.y = -0.55
-        bin_yellow_pose.pose.position.z = 0.04
-        bin_yellow_pose.pose.orientation.w = 1.0
-        self.scene.add_box("bin_yellow", bin_yellow_pose, size=(0.38, 0.38, 0.10))
-
-        # Blue Bin (Rear: x = +0.50m)
-        bin_blue_pose = PoseStamped()
-        bin_blue_pose.header.frame_id = self.planning_frame
-        bin_blue_pose.pose.position.x = 0.50
-        bin_blue_pose.pose.position.y = 0.0
-        bin_blue_pose.pose.position.z = 0.04
-        bin_blue_pose.pose.orientation.w = 1.0
-        self.scene.add_box("bin_blue", bin_blue_pose, size=(0.38, 0.38, 0.10))
+        # 1-3. Table, conveyor and bins, sized from the Unity scene (scene_layout.py)
+        for name, (x, y, z), size in scene_boxes():
+            pose = PoseStamped()
+            pose.header.frame_id = self.planning_frame
+            pose.pose.position.x, pose.pose.position.y, pose.pose.position.z = x, y, z
+            pose.pose.orientation.w = 1.0
+            self.scene.add_box(name, pose, size=size)
 
         # 4. UR10e Industrial Control Box & Pendant (Requirement R8 - Realistic Obstacle Avoidance)
         # Sits on table at rear-left corner (between Red Bin and Blue Bin) at X = +0.35m, Y = +0.48m, Z = 0.19m
@@ -304,7 +275,10 @@ class TaskStateMachine:
                 rospy.loginfo(f"[Chain {label}] outcome={res.outcome} planner_used={res.planner_used or '-'} attempts={res.attempts}")
                 outcome, tried = res.outcome, [a[0] for a in res.attempts]
                 if res.success:
-                    ok = self.group.execute(self.scale_trajectory_speed(res.plan, self.speed_multiplier), wait=True)
+                    self.last_plan = self.scale_trajectory_speed(res.plan, self.speed_multiplier)
+                    if label == "MOVE_TO_BIN":
+                        self.viz.planned(self.last_plan)
+                    ok = self.group.execute(self.last_plan, wait=True)
                     if ok or not hold_on_exec_fail:
                         return ok
                     outcome, tried = "execute_failed", [str(res.planner_used)]
@@ -369,7 +343,7 @@ class TaskStateMachine:
         scaled_plan = self.scale_trajectory_speed(plan, self.speed_multiplier)
         return self.group.execute(scaled_plan, wait=True)
 
-    def move_cartesian_trajectory(self, waypoints, min_fraction=0.85, speed_factor=None):
+    def move_cartesian_trajectory(self, waypoints, min_fraction=0.85, speed_factor=None, on_plan=None):
         """
         Executes a continuous multi-waypoint Cartesian trajectory with corner blending and speed scaling.
         Eliminates intermediate stop-and-go jerks, reducing cycle times by 40-55%.
@@ -380,9 +354,13 @@ class TaskStateMachine:
             plan, fraction = self.group.compute_cartesian_path(waypoints, 0.01, True)
             t_plan_ms = (time.time() - t_plan_start) * 1000.0
 
+            self.last_fraction = fraction
             if fraction >= min_fraction and len(plan.joint_trajectory.points) > 0:
                 rospy.loginfo(f"[MoveIt Blended Path] Successfully planned continuous trajectory with {len(waypoints)} waypoints ({fraction*100:.1f}% fraction, {len(plan.joint_trajectory.points)} pts) in {t_plan_ms:.1f}ms (Speed: {factor:.1f}x)")
                 scaled_plan = self.scale_trajectory_speed(plan, factor)
+                self.last_plan = scaled_plan
+                if on_plan:
+                    on_plan(scaled_plan)
                 return self.group.execute(scaled_plan, wait=True)
             else:
                 rospy.logwarn(f"[MoveIt Blended Path] Path fraction {fraction*100:.1f}% below minimum threshold {min_fraction*100:.1f}%!")
@@ -623,9 +601,25 @@ class TaskStateMachine:
             transit_waypoints.append(Pose(position=Point(x=bin_pos.x, y=bin_pos.y, z=self.bin_drop_z), orientation=o_bin))
 
             speed_factor = 2.2 if object_type == "Blue" else self.speed_multiplier
-            transit_ok = self.move_cartesian_trajectory(transit_waypoints, min_fraction=0.85, speed_factor=speed_factor)
+            self.last_plan = None
+            self.viz.direct(self.bin_joints.get(object_type, self.bin_joints["Yellow"]))
+            saved = self.bin_paths.get(object_type)
+            if saved and starts_at(saved.joint_trajectory.points, self.group.get_current_joint_values()):
+                self.last_plan = saved
+                self.viz.planned(saved)
+                transit_ok = self.group.execute(saved, wait=True)
+                rospy.loginfo(f"[PathCache] replayed {object_type} ok={transit_ok}")
+            else:
+                if saved:
+                    rospy.logwarn(f"[PathCache] {object_type} start state differs, replanning")
+                transit_ok = self.move_cartesian_trajectory(transit_waypoints, min_fraction=0.85, speed_factor=speed_factor, on_plan=self.viz.planned)
+                # only full paths: a partial one would stop short of the bin every cycle
+                if transit_ok and self.last_fraction >= 0.999:
+                    self.bin_paths[object_type] = self.last_plan
+                    rospy.loginfo(f"[PathCache] saved {object_type}")
             if not transit_ok:
                 transit_ok = self.chain_leg(self.bin_joints.get(object_type, self.bin_joints["Yellow"]), "MOVE_TO_BIN", hold_on_exec_fail=True)
+            out_plan = self.last_plan if transit_ok else None
             if not transit_ok:
                 rospy.logwarn("[STATE: MOVE_TO_BIN] Blended trajectory failed, falling back to 4-leg step trajectory...")
                 curr_p = self.group.get_current_pose().pose
@@ -689,7 +683,16 @@ class TaskStateMachine:
             # 3. Descent directly into Standby pose
             return_waypoints.append(Pose(position=Point(x=-0.60, y=0.00, z=0.42), orientation=o_standby))
 
-            return_ok = self.move_cartesian_trajectory(return_waypoints, min_fraction=0.85, speed_factor=speed_factor)
+            return_ok = False
+            if out_plan is not None:
+                back = copy.deepcopy(out_plan)
+                points = reverse_to(back.joint_trajectory.points, self.standby_joints)
+                if points:
+                    back.joint_trajectory.points = points
+                    return_ok = self.group.execute(back, wait=True)
+                rospy.loginfo(f"[STATE: READY] reversed outbound path ok={return_ok}")
+            if not return_ok:
+                return_ok = self.move_cartesian_trajectory(return_waypoints, min_fraction=0.85, speed_factor=speed_factor)
             if not return_ok:
                 return_ok = self.chain_leg(self.standby_joints, "READY")
             if not return_ok:
