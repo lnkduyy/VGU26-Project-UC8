@@ -29,6 +29,10 @@ public class PickZoneSensor : MonoBehaviour
     [Tooltip("Approach detection window start coordinate (World X)")]
     [SerializeField] private float minApproachX = -0.60f;
 
+    [Header("Belt Mode")]
+    [Tooltip("true = stop-and-pick (default, M2 behaviour). false = running-belt mode: never stop, brake or move the cube; publish stamped approach poses only.")]
+    [SerializeField] private bool stopBeltAtPickZone = true;
+
     private float lastPublishTime = 0f;
     private GameObject currentTargetObject = null;
     private bool hasStoppedConveyor = false;
@@ -60,6 +64,13 @@ public class PickZoneSensor : MonoBehaviour
 
         currentTargetObject = candidate;
         SortableObject sortable = currentTargetObject.GetComponent<SortableObject>();
+
+        // Running-belt mode: no stop, no brake, no teleport. Only publish the stamped approach pose.
+        if (!stopBeltAtPickZone)
+        {
+            PublishApproachPose(sortable);
+            return;
+        }
 
         // 2. Kiểm tra vị trí của khối hộp dẫn đầu
         float cubeX = currentTargetObject.transform.position.x;
@@ -111,6 +122,22 @@ public class PickZoneSensor : MonoBehaviour
     }
 
     /// <summary>
+    /// Running-belt mode: publish the leading cube on the stamped topics at publishRateHz,
+    /// from minApproachX to maxPickZoneX (the window FindLeadingCubeOnConveyor already enforces).
+    /// </summary>
+    private void PublishApproachPose(SortableObject sortable)
+    {
+        float interval = 1f / Mathf.Max(1f, publishRateHz);
+        if (Time.time - lastPublishTime < interval) return;
+        lastPublishTime = Time.time;
+
+        if (localizationReporter != null && sortable != null)
+        {
+            localizationReporter.ReportApproachPose(currentTargetObject.transform, sortable);
+        }
+    }
+
+    /// <summary>
     /// Tìm kiếm khối hộp chưa phân loại, chưa bị gắp, đang nằm trên mặt băng tải và đi xa nhất (dẫn đầu)
     /// </summary>
     public GameObject FindLeadingCubeOnConveyor()
@@ -150,7 +177,7 @@ public class PickZoneSensor : MonoBehaviour
     {
         // Kiểm tra xem có khối nào đang đứng ở trạm gắp không
         GameObject candidate = FindLeadingCubeOnConveyor();
-        if (candidate != null && candidate.transform.position.x >= stopThresholdX)
+        if (stopBeltAtPickZone && candidate != null && candidate.transform.position.x >= stopThresholdX)
         {
             // Vẫn còn khối đang đợi tại trạm -> Không bật băng chuyền để chống trôi quá đà!
             hasStoppedConveyor = true;

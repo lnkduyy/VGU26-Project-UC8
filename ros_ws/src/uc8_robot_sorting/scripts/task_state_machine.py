@@ -26,6 +26,7 @@ from plan_result import unpack_plan
 from test_block import configure_test_block
 from scene_cube import SceneCube
 from scene_cube_adapter import SceneCubeAdapter
+from belt_tracker import BeltTracker
 
 
 class TaskStateMachine:
@@ -142,8 +143,17 @@ class TaskStateMachine:
 
         # Publishers & Subscribers
         self.gripper_pub = rospy.Publisher("/ur10e/gripper_command", Bool, queue_size=1)
-        rospy.Subscriber("/detected_object_pose", Pose, self.pose_callback, queue_size=5)
-        rospy.Subscriber("/detected_object_type", String, self.type_callback, queue_size=5)
+        # Running-belt mode (rosparam ~running_belt, default false): stamped Unity topics, timed descent
+        self.running_belt = rospy.get_param("~running_belt", False)
+        self.tracker = BeltTracker(plane_y=0.0)
+        self.pose_stamp = self.pose_rx = 0.0
+        if self.running_belt:
+            rospy.Subscriber("/uc8/target_pose_stamped", PoseStamped, self.stamped_pose_callback, queue_size=5)
+            rospy.Subscriber("/uc8/target_type", String, self.type_callback, queue_size=5)
+        else:
+            rospy.Subscriber("/detected_object_pose", Pose, self.pose_callback, queue_size=5)
+            rospy.Subscriber("/detected_object_type", String, self.type_callback, queue_size=5)
+        rospy.loginfo(f"[*] running_belt={self.running_belt}")
 
         # 1. Clean PlanningScene first to ensure no stale collision objects
         time.sleep(0.3)
@@ -418,6 +428,51 @@ class TaskStateMachine:
         ps.pose = msg
         self.scene_cube("on_pose", ps)
 
+    def stamped_pose_callback(self, msg):
+        """Running belt: feed the tracker, keep the pick pose at the intercept plane (y = 0), move the scene cube with the belt."""
+        p, stamp = msg.pose, msg.header.stamp.to_sec()
+        with self.lock:
+            self.tracker.update(stamp, p.position.y)
+            self.pose_stamp, self.pose_rx = stamp, time.time()
+            self.latest_pose = Pose(position=Point(x=p.position.x, y=0.0, z=p.position.z), orientation=p.orientation)
+            self.pose_time = self.pose_rx
+        ps = PoseStamped()
+        ps.header.frame_id = self.planning_frame
+        ps.pose = p
+        self.scene_cube("on_pose", ps)
+
+    def local_eta(self):
+        """Local wall-clock time at which the cube reaches the plane, or None without a speed estimate."""
+        with self.lock:
+            eta = self.tracker.eta()
+            return None if eta is None else self.pose_rx + (eta - self.pose_stamp)
+
+    def timed_descent(self, waypoints, late_s=0.3, lead_s=0.6):
+        """Running belt: plan the descent, then start it so it ends as the cube reaches the plane."""
+        plan, fraction = self.group.compute_cartesian_path(waypoints, 0.01, True)
+        if fraction < 0.85 or not plan.joint_trajectory.points:
+            return False
+        plan = self.scale_trajectory_speed(plan, self.speed_multiplier)
+        dur = plan.joint_trajectory.points[-1].time_from_start.to_sec()
+        give_up = time.time() + 3.0
+        while not rospy.is_shutdown():
+            arrive = self.local_eta()
+            if arrive is None:
+                if time.time() > give_up:
+                    raise RuntimeError("no belt speed estimate")
+                time.sleep(0.02)
+                continue
+            wait = arrive - time.time() - dur - lead_s  # lead_s: measured arm-to-Unity delay, tune from GRASP_OFFSET dx
+            if wait < -late_s:
+                raise RuntimeError(f"target missed, arm late by {-wait:.2f} s")
+            if wait <= 0:
+                with self.lock:
+                    v = self.tracker.speed()
+                rospy.loginfo(f"[TRACK] v={v:.3f} m/s descent={dur:.2f} s start_error={-wait:.2f} s")
+                break
+            time.sleep(min(wait, 0.05))
+        return self.group.execute(plan, wait=True)
+
     def status_callback(self, msg):
         self.scene_cube("on_status", msg.data)
 
@@ -439,6 +494,10 @@ class TaskStateMachine:
                 return
             if self.latest_pose is None or (time.time() - self.pose_time) > 2.0:
                 return
+            if self.running_belt:
+                eta = self.tracker.eta()
+                if eta is None or self.pose_rx + (eta - self.pose_stamp) - time.time() < 1.5:
+                    return  # no speed estimate yet, or the cube is too close to catch
             # Mark busy immediately to eliminate race conditions
             self.is_busy = True
             target_pose = self.latest_pose
@@ -495,7 +554,12 @@ class TaskStateMachine:
             )
 
             # Continuous smooth descent through pregrasp straight to grasp
-            descent_ok = self.move_cartesian_trajectory([pregrasp_pose, grasp_pose])
+            if self.running_belt:
+                descent_ok = self.timed_descent([pregrasp_pose, grasp_pose])
+                if not descent_ok:
+                    raise RuntimeError("Timed descent failed")  # no untimed fallback on a running belt
+            else:
+                descent_ok = self.move_cartesian_trajectory([pregrasp_pose, grasp_pose])
             if not descent_ok:
                 rospy.logwarn("[STATE: DESCENT] Blended descent failed, falling back to 2-step descent...")
                 if not self.move_cartesian_line(pregrasp_pose):

@@ -1,0 +1,158 @@
+[rospy.internal][INFO] 2026-12-22 14:23:24,789: topic[/ur10e/gripper_command] adding connection to [/unity_endpoint], count 0
+[rospy.internal][INFO] 2026-12-22 14:23:24,840: topic[/uc8/target_pose_stamped] adding connection to [http://KM-Latitude-7490:41941/], count 0
+[rospy.internal][INFO] 2026-12-22 14:23:24,846: topic[/uc8/target_type] adding connection to [http://KM-Latitude-7490:41941/], count 0
+[rospy.internal][INFO] 2026-12-22 14:23:24,847: topic[/ur10e/gripper_status] adding connection to [http://KM-Latitude-7490:41941/], count 0
+[rosout][INFO] 2026-12-22 14:23:35,479: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:23:35,486:    STARTING PICK-AND-PLACE CYCLE - TRIAL #1
+[rosout][INFO] 2026-12-22 14:23:35,491:    Object: Red at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:23:35,507: =======================================================
+[rosout][INFO] 2026-12-22 14:23:35,515: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:23:39,717: [TRACK] v=0.099 m/s descent=0.83 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:23:40,992: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:23:40,994: [SceneCube] on_grasp_command () t=1797924220.994
+[rosout][INFO] 2026-12-22 14:23:41,092: [SceneCube] on_status (True,) t=1797924221.092
+[rosout][INFO] 2026-12-22 14:23:41,147: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:23:42,192: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Red Bin...
+[rosout][INFO] 2026-12-22 14:23:42,853: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 123 pts) in 658.3ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:23:47,892: [STATE: RELEASE] Releasing object into Red bin...
+[rosout][INFO] 2026-12-22 14:23:47,894: [SceneCube] on_release_command () t=1797924227.895
+[rosout][INFO] 2026-12-22 14:23:48,035: [SceneCube] on_status (False,) t=1797924228.035
+[rosout][INFO] 2026-12-22 14:23:48,049: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:23:48,908: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 114 pts) in 615.2ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:23:53,594: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 18.11 s
+[rosout][INFO] 2026-12-22 14:23:53,599: [QA Log] Recorded Trial #1 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:23:53,603: [*] System returned to IDLE state, waiting for next object.
+
+[rosout][INFO] 2026-12-22 14:23:57,797: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:23:57,799:    STARTING PICK-AND-PLACE CYCLE - TRIAL #2
+[rosout][INFO] 2026-12-22 14:23:57,802:    Object: Blue at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:23:57,805: =======================================================
+[rosout][INFO] 2026-12-22 14:23:57,808: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:24:02,176: [TRACK] v=0.100 m/s descent=0.78 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:24:03,391: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:24:03,393: [SceneCube] on_grasp_command () t=1797924243.394
+[rosout][INFO] 2026-12-22 14:24:03,493: [SceneCube] on_status (True,) t=1797924243.493
+[rosout][INFO] 2026-12-22 14:24:03,547: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:24:04,492: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Blue Bin...
+[rosout][INFO] 2026-12-22 14:24:05,710: [MoveIt Blended Path] Successfully planned continuous trajectory with 5 waypoints (100.0% fraction, 227 pts) in 1214.7ms (Speed: 2.2x)
+[rosout][INFO] 2026-12-22 14:24:12,994: [STATE: RELEASE] Releasing object into Blue bin...
+[rosout][INFO] 2026-12-22 14:24:12,996: [SceneCube] on_release_command () t=1797924252.997
+[rosout][INFO] 2026-12-22 14:24:13,097: [SceneCube] on_status (False,) t=1797924253.097
+[rosout][INFO] 2026-12-22 14:24:13,148: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:24:14,380: [MoveIt Blended Path] Successfully planned continuous trajectory with 5 waypoints (100.0% fraction, 218 pts) in 1185.9ms (Speed: 2.2x)
+[rosout][INFO] 2026-12-22 14:24:21,296: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 23.50 s
+[rosout][INFO] 2026-12-22 14:24:21,302: [QA Log] Recorded Trial #2 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:24:21,310: [*] System returned to IDLE state, waiting for next object.
+
+[rosout][INFO] 2026-12-22 14:24:21,399: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:24:21,402:    STARTING PICK-AND-PLACE CYCLE - TRIAL #3
+[rosout][INFO] 2026-12-22 14:24:21,404:    Object: Red at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:24:21,407: =======================================================
+[rosout][INFO] 2026-12-22 14:24:21,408: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:24:24,428: [TRACK] v=0.100 m/s descent=0.71 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:24:25,593: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:24:25,605: [SceneCube] on_grasp_command () t=1797924265.606
+[rosout][INFO] 2026-12-22 14:24:25,724: [SceneCube] on_status (True,) t=1797924265.725
+[rosout][INFO] 2026-12-22 14:24:25,765: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:24:26,693: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Red Bin...
+[rosout][INFO] 2026-12-22 14:24:27,372: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 122 pts) in 674.0ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:24:31,993: [STATE: RELEASE] Releasing object into Red bin...
+[rosout][INFO] 2026-12-22 14:24:31,996: [SceneCube] on_release_command () t=1797924271.997
+[rosout][INFO] 2026-12-22 14:24:32,148: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:24:32,149: [SceneCube] on_status (False,) t=1797924272.149
+[rosout][INFO] 2026-12-22 14:24:32,802: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 114 pts) in 610.5ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:24:37,494: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 16.09 s
+[rosout][INFO] 2026-12-22 14:24:37,501: [QA Log] Recorded Trial #3 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:24:37,506: [*] System returned to IDLE state, waiting for next object.
+
+[rosout][INFO] 2026-12-22 14:24:42,299: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:24:42,302:    STARTING PICK-AND-PLACE CYCLE - TRIAL #4
+[rosout][INFO] 2026-12-22 14:24:42,306:    Object: Blue at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:24:42,308: =======================================================
+[rosout][INFO] 2026-12-22 14:24:42,310: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:24:46,450: [TRACK] v=0.101 m/s descent=0.87 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:24:47,794: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:24:47,798: [SceneCube] on_grasp_command () t=1797924287.799
+[rosout][INFO] 2026-12-22 14:24:47,949: [SceneCube] on_status (True,) t=1797924287.950
+[rosout][INFO] 2026-12-22 14:24:47,956: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:24:48,893: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Blue Bin...
+[rosout][INFO] 2026-12-22 14:24:50,123: [MoveIt Blended Path] Successfully planned continuous trajectory with 5 waypoints (100.0% fraction, 226 pts) in 1224.9ms (Speed: 2.2x)
+[rosout][INFO] 2026-12-22 14:24:57,092: [STATE: RELEASE] Releasing object into Blue bin...
+[rosout][INFO] 2026-12-22 14:24:57,094: [SceneCube] on_release_command () t=1797924297.095
+[rosout][INFO] 2026-12-22 14:24:57,166: [SceneCube] on_status (False,) t=1797924297.166
+[rosout][INFO] 2026-12-22 14:24:57,246: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:24:58,463: [MoveIt Blended Path] Successfully planned continuous trajectory with 5 waypoints (100.0% fraction, 218 pts) in 1169.7ms (Speed: 2.2x)
+[rosout][INFO] 2026-12-22 14:25:05,694: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 23.39 s
+[rosout][INFO] 2026-12-22 14:25:05,715: [QA Log] Recorded Trial #4 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:25:05,723: [*] System returned to IDLE state, waiting for next object.
+
+[rosout][INFO] 2026-12-22 14:25:05,790: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:25:05,798:    STARTING PICK-AND-PLACE CYCLE - TRIAL #5
+[rosout][INFO] 2026-12-22 14:25:05,804:    Object: Blue at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:25:05,809: =======================================================
+[rosout][INFO] 2026-12-22 14:25:05,814: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:25:08,761: [TRACK] v=0.100 m/s descent=0.78 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:25:09,995: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:25:10,000: [SceneCube] on_grasp_command () t=1797924310.000
+[rosout][INFO] 2026-12-22 14:25:10,145: [SceneCube] on_status (True,) t=1797924310.145
+[rosout][INFO] 2026-12-22 14:25:10,157: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:25:11,093: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Blue Bin...
+[rosout][INFO] 2026-12-22 14:25:12,315: [MoveIt Blended Path] Successfully planned continuous trajectory with 5 waypoints (100.0% fraction, 227 pts) in 1219.0ms (Speed: 2.2x)
+[rosout][INFO] 2026-12-22 14:25:19,294: [STATE: RELEASE] Releasing object into Blue bin...
+[rosout][INFO] 2026-12-22 14:25:19,300: [SceneCube] on_release_command () t=1797924319.300
+[rosout][INFO] 2026-12-22 14:25:19,449: [SceneCube] on_status (False,) t=1797924319.450
+[rosout][INFO] 2026-12-22 14:25:19,462: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:25:20,667: [MoveIt Blended Path] Successfully planned continuous trajectory with 5 waypoints (100.0% fraction, 218 pts) in 1175.8ms (Speed: 2.2x)
+[rosout][INFO] 2026-12-22 14:25:27,894: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 22.10 s
+[rosout][INFO] 2026-12-22 14:25:27,901: [QA Log] Recorded Trial #5 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:25:27,907: [*] System returned to IDLE state, waiting for next object.
+
+[rosout][INFO] 2026-12-22 14:25:27,946: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:25:27,953:    STARTING PICK-AND-PLACE CYCLE - TRIAL #6
+[rosout][INFO] 2026-12-22 14:25:27,960:    Object: Yellow at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:25:27,963: =======================================================
+[rosout][INFO] 2026-12-22 14:25:27,966: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:25:30,900: [TRACK] v=0.100 m/s descent=0.77 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:25:32,193: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:25:32,207: [SceneCube] on_grasp_command () t=1797924332.207
+[rosout][INFO] 2026-12-22 14:25:32,285: [SceneCube] on_status (True,) t=1797924332.286
+[rosout][INFO] 2026-12-22 14:25:32,370: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:25:33,292: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Yellow Bin...
+[rosout][INFO] 2026-12-22 14:25:33,958: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 122 pts) in 663.7ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:25:38,692: [STATE: RELEASE] Releasing object into Yellow bin...
+[rosout][INFO] 2026-12-22 14:25:38,694: [SceneCube] on_release_command () t=1797924338.695
+[rosout][INFO] 2026-12-22 14:25:38,847: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:25:38,848: [SceneCube] on_status (False,) t=1797924338.849
+[rosout][INFO] 2026-12-22 14:25:39,504: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 113 pts) in 612.5ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:25:44,292: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 16.35 s
+[rosout][INFO] 2026-12-22 14:25:44,296: [QA Log] Recorded Trial #6 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:25:44,298: [*] System returned to IDLE state, waiting for next object.
+
+[rosout][INFO] 2026-12-22 14:25:48,777: 
+=======================================================
+[rosout][INFO] 2026-12-22 14:25:48,780:    STARTING PICK-AND-PLACE CYCLE - TRIAL #7
+[rosout][INFO] 2026-12-22 14:25:48,787:    Object: Red at X=-0.600, Y=0.000, Z=0.180
+[rosout][INFO] 2026-12-22 14:25:48,792: =======================================================
+[rosout][INFO] 2026-12-22 14:25:48,800: [STATE: DESCENT] Rapid fluid descent to Grasp Pose...
+[rosout][INFO] 2026-12-22 14:25:52,983: [TRACK] v=0.098 m/s descent=0.80 s start_error=0.00 s
+[rosout][INFO] 2026-12-22 14:25:54,292: [STATE: GRASP] Sending grasp command to Unity...
+[rosout][INFO] 2026-12-22 14:25:54,299: [SceneCube] on_grasp_command () t=1797924354.299
+[rosout][INFO] 2026-12-22 14:25:54,392: [SceneCube] on_status (True,) t=1797924354.392
+[rosout][INFO] 2026-12-22 14:25:54,454: [STATE: ESCAPE_LIFT] Rapid vertical snap to clear oncoming conveyor objects...
+[rosout][INFO] 2026-12-22 14:25:55,392: [STATE: MOVE_TO_BIN] Option 2: Planning continuous blended trajectory to Red Bin...
+[rosout][INFO] 2026-12-22 14:25:56,054: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 123 pts) in 659.6ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:26:00,792: [STATE: RELEASE] Releasing object into Red bin...
+[rosout][INFO] 2026-12-22 14:26:00,798: [SceneCube] on_release_command () t=1797924360.799
+[rosout][INFO] 2026-12-22 14:26:00,885: [SceneCube] on_status (False,) t=1797924360.886
+[rosout][INFO] 2026-12-22 14:26:00,952: [STATE: READY] Option 2: Planning continuous blended return to Standby...
+[rosout][INFO] 2026-12-22 14:26:01,593: [MoveIt Blended Path] Successfully planned continuous trajectory with 3 waypoints (100.0% fraction, 114 pts) in 601.2ms (Speed: 1.8x)
+[rosout][INFO] 2026-12-22 14:26:06,392: [+] CYCLE COMPLETED SUCCESSFULLY! Cycle time: 17.62 s
+[rosout][INFO] 2026-12-22 14:26:06,395: [QA Log] Recorded Trial #7 to /home/khoimanh/uc8_logs/trials_m2.csv
+[rosout][INFO] 2026-12-22 14:26:06,397: [*] System returned to IDLE state, waiting for next object.
+

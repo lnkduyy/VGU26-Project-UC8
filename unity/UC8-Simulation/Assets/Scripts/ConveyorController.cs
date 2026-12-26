@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Robotics.ROSTCPConnector;
+using RosMessageTypes.Std;
 
 /// <summary>
 /// Điều khiển chuyển động và trực quan hóa băng chuyền chuẩn công nghiệp (Industrial Conveyor System):
@@ -23,6 +25,14 @@ public class ConveyorController : MonoBehaviour
     [Tooltip("Conveyor belt active running state")]
     [SerializeField] private bool isRunning = true;
 
+    [Header("ROS ground truth (running-belt mode)")]
+    [Tooltip("True belt speed (m/s), 0 while stopped. Ground truth only; not used for control.")]
+    [SerializeField] private string beltSpeedTopic = "/uc8/belt_speed";
+    [SerializeField] private float beltSpeedPublishHz = 10f;
+
+    private ROSConnection ros;
+    private float lastSpeedPublishTime = 0f;
+
     // Danh sách các vật thể đang nằm trên bề mặt băng chuyền
     private readonly List<Rigidbody> objectsOnConveyor = new List<Rigidbody>();
 
@@ -43,10 +53,19 @@ public class ConveyorController : MonoBehaviour
     private void Start()
     {
         UpdateSensorLed();
+
+        ros = ROSConnection.GetOrCreateInstance();
+        ros.RegisterPublisher<Float32Msg>(beltSpeedTopic);
     }
 
     private void Update()
     {
+        if (ros != null && Time.time - lastSpeedPublishTime >= 1f / Mathf.Max(1f, beltSpeedPublishHz))
+        {
+            lastSpeedPublishTime = Time.time;
+            ros.Publish(beltSpeedTopic, new Float32Msg { data = isRunning ? speed : 0f });
+        }
+
         if (isRunning)
         {
             // Cuộn dải băng cao su cùng chiều và đồng tốc 100% với vận tốc vật lý của phôi

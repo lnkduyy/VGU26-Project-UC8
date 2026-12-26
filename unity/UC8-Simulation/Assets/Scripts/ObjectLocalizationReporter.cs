@@ -3,6 +3,7 @@ using Unity.Robotics.ROSTCPConnector;
 using Unity.Robotics.ROSTCPConnector.ROSGeometry;
 using RosMessageTypes.Geometry;
 using RosMessageTypes.Std;
+using RosMessageTypes.BuiltinInterfaces;
 
 /// <summary>
 /// Tính toán tọa độ 3D của vật thể theo gốc base_link của Robot,
@@ -19,6 +20,11 @@ public class ObjectLocalizationReporter : MonoBehaviour
     [Header("ROS Topic Names")]
     [SerializeField] private string poseTopic = "/detected_object_pose";
     [SerializeField] private string typeTopic = "/detected_object_type";
+
+    [Header("Running-belt topics (new, stamped)")]
+    [SerializeField] private string stampedPoseTopic = "/uc8/target_pose_stamped";
+    [SerializeField] private string stampedTypeTopic = "/uc8/target_type";
+    [SerializeField] private string stampedFrameId = "base_link";
 
     private ROSConnection ros;
 
@@ -40,6 +46,8 @@ public class ObjectLocalizationReporter : MonoBehaviour
         // Register publishers
         ros.RegisterPublisher<PoseMsg>(poseTopic);
         ros.RegisterPublisher<StringMsg>(typeTopic);
+        ros.RegisterPublisher<PoseStampedMsg>(stampedPoseTopic);
+        ros.RegisterPublisher<StringMsg>(stampedTypeTopic);
 
         Debug.Log($"[Localization] Registered ROS publishers: {poseTopic}, {typeTopic}");
     }
@@ -96,5 +104,52 @@ public class ObjectLocalizationReporter : MonoBehaviour
 
         Debug.Log($"[ROS Publish] Published object pose: Type={objectType}, Frame={frameName}, " +
                   $"ROS coordinates: X={poseMessage.position.x:F3}, Y={poseMessage.position.y:F3}, Z={poseMessage.position.z:F3} m");
+    }
+
+    /// <summary>
+    /// Running-belt mode: publish the approaching target as a stamped pose (base_link, ROS FLU)
+    /// plus its colour label on NEW topics. The legacy /detected_object_pose and
+    /// /detected_object_type are not touched. The stamp is Unity time (Time.timeAsDouble),
+    /// the same clock as the t= values in the Unity logs; use stamp differences on the ROS side.
+    /// </summary>
+    public void ReportApproachPose(Transform detectedObject, SortableObject sortableObject)
+    {
+        if (detectedObject == null || ros == null) return;
+
+        Vector3 relativePosition;
+        Quaternion relativeRotation;
+        if (referenceFrame != null)
+        {
+            relativePosition = referenceFrame.InverseTransformPoint(detectedObject.position);
+            relativeRotation = Quaternion.Inverse(referenceFrame.rotation) * detectedObject.rotation;
+        }
+        else
+        {
+            relativePosition = detectedObject.position;
+            relativeRotation = detectedObject.rotation;
+        }
+
+        double t = Time.timeAsDouble;
+        uint sec = (uint)System.Math.Floor(t);
+        uint nanosec = (uint)((t - sec) * 1e9);
+
+        PoseStampedMsg stamped = new PoseStampedMsg
+        {
+            header = new HeaderMsg
+            {
+                stamp = new TimeMsg { sec = sec, nanosec = nanosec },
+                frame_id = stampedFrameId
+            },
+            pose = new PoseMsg
+            {
+                position = relativePosition.To<FLU>(),
+                orientation = relativeRotation.To<FLU>()
+            }
+        };
+
+        string objectType = (sortableObject != null) ? sortableObject.ObjectType.ToString() : "Unknown";
+
+        ros.Publish(stampedPoseTopic, stamped);
+        ros.Publish(stampedTypeTopic, new StringMsg { data = objectType });
     }
 }

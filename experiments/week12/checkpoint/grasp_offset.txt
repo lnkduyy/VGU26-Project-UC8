@@ -1,0 +1,7 @@
+[Gripper] GRASP_OFFSET Cube_1 dist_m=0.0653 dx_m=-0.0060 dy_m=-0.0650 dz_m=0.0000 t=15.655
+[Gripper] GRASP_OFFSET Cube_2 dist_m=0.0653 dx_m=-0.0060 dy_m=-0.0650 dz_m=0.0000 t=38.053
+[Gripper] GRASP_OFFSET Cube_3 dist_m=0.0651 dx_m=-0.0040 dy_m=-0.0650 dz_m=0.0000 t=60.297
+[Gripper] GRASP_OFFSET Cube_4 dist_m=0.0650 dx_m=0.0000 dy_m=-0.0650 dz_m=0.0000 t=82.521
+[Gripper] GRASP_OFFSET Cube_5 dist_m=0.0651 dx_m=-0.0040 dy_m=-0.0650 dz_m=0.0000 t=104.697
+[Gripper] GRASP_OFFSET Cube_6 dist_m=0.0651 dx_m=0.0040 dy_m=-0.0650 dz_m=0.0000 t=126.848
+[Gripper] GRASP_OFFSET Cube_7 dist_m=0.0651 dx_m=0.0040 dy_m=-0.0650 dz_m=0.0000 t=148.957

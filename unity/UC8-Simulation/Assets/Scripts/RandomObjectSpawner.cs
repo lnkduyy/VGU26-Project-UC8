@@ -27,6 +27,9 @@ public class RandomObjectSpawner : MonoBehaviour
     [Tooltip("Minimum cooldown (s) between consecutive spawns")]
     [SerializeField] private float minSpawnCooldown = 1.4f;
 
+    [Tooltip("Running-belt mode: minimum gap (s) between spawns. 0 = off (default behaviour)")]
+    [SerializeField] private float minSpawnGapSeconds = 0f;
+
     private int currentSpawnCount = 0;
     private float lastSpawnTime = -999f;
     private ConveyorController conveyor;
@@ -141,6 +144,12 @@ public class RandomObjectSpawner : MonoBehaviour
             return;
         }
 
+        // 1b. Running-belt mode: khoảng cách tối thiểu (giây) giữa 2 lần spawn. 0 = tắt.
+        if (minSpawnGapSeconds > 0f && Time.time - lastSpawnTime < minSpawnGapSeconds)
+        {
+            return;
+        }
+
         // 2. Không vượt quá giới hạn tối đa trên băng tải (mặc định 3 hộp)
         if (GetActiveObjectsOnBeltCount() >= maxObjectsOnBelt)
         {
@@ -225,6 +234,6 @@ public class RandomObjectSpawner : MonoBehaviour
         // Tự hủy sau 90s để chống rò rỉ bộ nhớ
         Destroy(newCube, 90.0f);
 
-        Debug.Log($"[Spawner] Spawned {newCube.name} ({type}). Active cubes on conveyor: {GetActiveObjectsOnBeltCount()}/{maxObjectsOnBelt}");
+        Debug.Log($"[Spawner] t={Time.time:F1} Spawned {newCube.name} ({type}). Active cubes on conveyor: {GetActiveObjectsOnBeltCount()}/{maxObjectsOnBelt}");
     }
 }

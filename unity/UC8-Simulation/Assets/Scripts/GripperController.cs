@@ -347,6 +347,11 @@ public class GripperController : MonoBehaviour
         if (bestTarget != null)
         {
             attachedObject = bestTarget;
+
+            // Offset cube - attach point, read BEFORE the self-centering snap below overwrites x and z
+            Vector3 graspOffset = attachedObject.transform.position - attachPoint.position;
+            Debug.Log($"[Gripper] GRASP_OFFSET {attachedObject.name} dist_m={minDistance:F4} dx_m={graspOffset.x:F4} dy_m={graspOffset.y:F4} dz_m={graspOffset.z:F4} t={Time.time:F3}");
+
             Rigidbody rb = attachedObject.GetComponent<Rigidbody>();
             if (rb != null)
             {
